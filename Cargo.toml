@@ -39,7 +39,7 @@ strip = true
 deno_core = "0.413"
 tokio = { version = "1.53.3", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["raw_value"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }
 
 # CLI
 clap = { version = "4", features = ["derive", "env"] }
