@@ -34,6 +34,11 @@ codegen-units = 1
 panic = "abort"
 strip = true
 
+[profile.release.build-override]
+# macOS loads proc macros as dynamic libraries during compilation.
+# Keeping their symbols avoids invalid LINKEDIT sections on Rust 1.93 with Xcode 27.
+strip = "none"
+
 [workspace.dependencies]
 # Core runtime
 deno_core = { package = "forgemax-deno-core", version = "=0.414.0" }
