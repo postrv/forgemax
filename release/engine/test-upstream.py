@@ -64,7 +64,9 @@ def main():
     env = os.environ | {'DENO_NO_UPDATE_CHECK': '1'}
     cargo = ['cargo', 'test', '--manifest-path', str(args.tests / 'Cargo.toml')]
     # libtest runs in the crate directory, as expected by the upstream fixtures.
-    subprocess.run(cargo + ['-p', 'forgemax-deno-core', '--lib'], env=env, check=True)
+    # The libuv TTY unit tests each expect to own the process-wide saved termios.
+    subprocess.run(cargo + ['-p', 'forgemax-deno-core', '--lib', '--', '--test-threads=1'],
+                   env=env, check=True)
     subprocess.run(cargo + ['--locked', '-p', 'forgemax-serde-v8', '--test', 'de',
                             '--test', 'ser', '--test', 'magic'], env=env, check=True)
 
