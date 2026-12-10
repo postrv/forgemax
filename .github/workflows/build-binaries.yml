@@ -2,6 +2,11 @@ name: Build Binaries
 
 on:
   workflow_dispatch:
+    inputs:
+      stage_engine:
+        description: Qualify the pinned engine packages before publishing them to crates.io
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       upload-artifacts:
@@ -55,9 +60,16 @@ jobs:
         with:
           key: ${{ matrix.target }}
 
-      - uses: ./.github/actions/fetch-v8
-        with:
-          target: ${{ matrix.target }}
+      - name: Stage and test the unpublished engine packages
+        if: github.event_name == 'workflow_dispatch' && inputs.stage_engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          python release/engine/prepare.py "$RUNNER_TEMP/forgemax-engine"
+          mkdir -p .cargo
+          cp "$RUNNER_TEMP/forgemax-engine/patch.toml" .cargo/config.toml
+          cargo build --locked --workspace
+          cargo test --locked --workspace
 
       - name: Build release binaries
         run: cargo build --locked --release --target ${{ matrix.target }}

@@ -137,8 +137,11 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # Older tags fetched V8 in CI. The patched binding crate verifies its own archive.
       - uses: ./.github/actions/fetch-v8
+        if: hashFiles('release/engine/prepare.py') == ''
       - name: Check the V8 release archive
+        if: hashFiles('release/engine/prepare.py') == ''
         run: |
           test -s "$RUSTY_V8_ARCHIVE"
           gzip -t "$RUSTY_V8_ARCHIVE"

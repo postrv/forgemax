@@ -37,7 +37,6 @@ jobs:
           toolchain: stable
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - uses: ./.github/actions/fetch-v8
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Clippy
@@ -49,14 +48,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-15, macos-15-intel, windows-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - uses: ./.github/actions/fetch-v8
       - name: Build all binaries (needed for integration tests)
         run: cargo build --locked --workspace
       - name: Run tests
@@ -104,7 +102,6 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - uses: ./.github/actions/fetch-v8
       - name: Run example validation tests
         run: cargo test --locked -p forge-sandbox --test example_validation
 
@@ -117,7 +114,6 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - uses: ./.github/actions/fetch-v8
       - name: Build with no default features
         run: cargo build --locked --workspace --no-default-features
       - name: Test with no default features
@@ -135,7 +131,6 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - uses: ./.github/actions/fetch-v8
       - name: Build release binary
         run: cargo build --locked --release -p forgemax
       - name: Create minimal test config
@@ -161,7 +156,6 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - uses: ./.github/actions/fetch-v8
       - name: Build all binaries
         run: cargo build --locked --release --workspace
       - name: Create test config with forge-test-server
