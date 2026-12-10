@@ -24,7 +24,10 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  # See ci.yml — v8 147.4+ prebuilts need macOS 12.0+ deployment target.
+  # Keep room for both the test binaries and the optimized release binaries.
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
   MACOSX_DEPLOYMENT_TARGET: "13.0"
 
 jobs:
