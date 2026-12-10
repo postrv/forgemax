@@ -791,6 +791,15 @@ pub(crate) fn create_runtime(
     known_servers: Option<std::collections::HashSet<String>>,
     known_tools: Option<Vec<(String, String)>>,
 ) -> Result<JsRuntime, SandboxError> {
+    // The Rust crate version alone does not identify the native V8 archive.
+    // Check the linked engine before either the gateway or worker creates an isolate.
+    const EXPECTED_V8: &str = "15.9.128.52";
+    let linked_v8 = v8::V8::get_version();
+    if linked_v8 != EXPECTED_V8 {
+        return Err(SandboxError::Execution(anyhow::anyhow!(
+            "Forgemax requires V8 {EXPECTED_V8}, but this binary links V8 {linked_v8}"
+        )));
+    }
     let create_params = v8::CreateParams::default().heap_limits(0, max_heap_size);
 
     let runtime = JsRuntime::new(RuntimeOptions {

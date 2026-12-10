@@ -28,18 +28,18 @@ def main():
     env.pop("FORGE_WORKER_BIN", None)
     with tempfile.TemporaryDirectory(prefix="forgemax release smoke ") as tmp:
         root = Path(tmp)
-        config = root / "forge.toml"
-        config.write_text(
-            '[sandbox]\nexecution_mode = "child_process"\n'
-            'timeout_secs = 10\nmax_heap_mb = 64\n',
-            encoding="utf-8",
-        )
         script = root / "smoke.js"
         script.write_text("async () => 42\n", encoding="utf-8")
-        for arguments, expected, label in (
-            ([str(gateway), "--version"], expected_version, "version"),
-            ([str(gateway), "run", "--config", str(config), str(script)], 42, "child-process execution"),
-        ):
+        checks = [([str(gateway), "--version"], expected_version, "version")]
+        for mode in ("in_process", "child_process"):
+            config = root / f"{mode}.toml"
+            config.write_text(
+                f'[sandbox]\nexecution_mode = "{mode}"\n'
+                'timeout_secs = 10\nmax_heap_mb = 64\n',
+                encoding="utf-8",
+            )
+            checks.append(([str(gateway), "run", "--config", str(config), str(script)], 42, mode))
+        for arguments, expected, label in checks:
             result = subprocess.run(
                 arguments, cwd=root, env=env, text=True, capture_output=True, timeout=30
             )
