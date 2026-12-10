@@ -18,4 +18,10 @@ Use the generated Cargo patch configuration to build the Forge checkout against 
 cargo --config "$stage/patch.toml" test --workspace --locked
 ```
 
+With Deno 2.9.9 on `PATH`, run the upstream core unit tests and the serde_v8 deserializer, serializer, and magic-type integration tests against the same engine. The runner recreates the source layout needed by core's location test and restores Deno's pinned serde test helper in its own workspace.
+
+```sh
+python3 release/engine/test-upstream.py "$stage" "$(mktemp -d)"
+```
+
 The engine publication workflow invokes `ENGINE_STAGE="$stage" bash .github/scripts/publish-crates.sh --engine`. The script publishes the four packages in dependency order and compares the registry sources with the staged archives. After publication, run `cargo update --workspace` in Forge without the staging configuration to record registry source identities and checksums. Qualify the resulting lockfile and plain Cargo installations before tagging Forge.
