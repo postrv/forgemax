@@ -7,6 +7,10 @@ on:
         description: Qualify the pinned engine packages before publishing them to crates.io
         type: boolean
         default: false
+      publish_engine:
+        description: Publish staged engine crates after all four native jobs pass
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       upload-artifacts:
@@ -71,6 +75,12 @@ jobs:
           cargo build --locked --workspace
           cargo test --locked --workspace
 
+      - name: Check staged packages on Forge's minimum Rust version
+        if: github.event_name == 'workflow_dispatch' && inputs.stage_engine && runner.os == 'Linux'
+        run: |
+          rustup toolchain install 1.93.0 --profile minimal
+          cargo +1.93.0 check --locked --workspace --all-targets
+
       - name: Build release binaries
         run: cargo build --locked --release --target ${{ matrix.target }}
 
@@ -121,3 +131,23 @@ jobs:
           name: ${{ matrix.artifact }}
           path: staging/
           retention-days: 7
+
+  publish-engine:
+    name: Publish qualified engine crates
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.stage_engine && inputs.publish_engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - name: Stage the same pinned packages
+        run: python3 release/engine/prepare.py "$RUNNER_TEMP/forgemax-engine"
+      - name: Publish and verify each package
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: ENGINE_STAGE="$RUNNER_TEMP/forgemax-engine" bash .github/scripts/publish-crates.sh --engine
