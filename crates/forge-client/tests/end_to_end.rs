@@ -26,7 +26,7 @@ fn test_server_bin() -> String {
         .parent()
         .unwrap()
         .to_path_buf();
-    path.push("forge-test-server");
+    path.push(format!("forge-test-server{}", std::env::consts::EXE_SUFFIX));
     if path.exists() {
         return path.to_str().unwrap().to_string();
     }

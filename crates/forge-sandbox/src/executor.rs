@@ -793,7 +793,7 @@ pub(crate) fn create_runtime(
 ) -> Result<JsRuntime, SandboxError> {
     // The Rust crate version alone does not identify the native V8 archive.
     // Check the linked engine before either the gateway or worker creates an isolate.
-    const EXPECTED_V8: &str = "15.9.128.52";
+    const EXPECTED_V8: &str = "15.9.128.52-rusty";
     let linked_v8 = v8::V8::get_version();
     if linked_v8 != EXPECTED_V8 {
         return Err(SandboxError::Execution(anyhow::anyhow!(
