@@ -5,19 +5,26 @@ use std::sync::OnceLock;
 pub fn ensure_worker_binary() -> &'static Path {
     static WORKER: OnceLock<PathBuf> = OnceLock::new();
     WORKER.get_or_init(|| {
-        // Cargo puts integration test executables in the profile's deps directory.
+        // Cargo 1.93 puts tests in deps/, while newer Cargo uses build/<crate>/<hash>/out/.
         let test = std::env::current_exe().expect("locate running integration test");
-        let profile_dir = test
-            .parent()
+        let profile = test
+            .ancestors()
+            .find(|dir| dir.ends_with("deps") || dir.ends_with("build"))
             .and_then(Path::parent)
-            .expect("locate Cargo profile directory");
-        let worker = profile_dir.join(format!("forgemax-worker{}", std::env::consts::EXE_SUFFIX));
+            .and_then(Path::file_name)
+            .expect("locate Cargo test profile");
+        let target = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .parent()
+            .expect("Cargo target directory");
+        let worker = target
+            .join(profile)
+            .join(format!("forgemax-worker{}", std::env::consts::EXE_SUFFIX));
         if !worker.is_file() {
-            let profile = profile_dir
-                .file_name()
-                .and_then(|p| p.to_str())
-                .expect("Cargo profile name");
-            let profile = if profile == "debug" { "dev" } else { profile };
+            let profile = if profile == "debug" {
+                "dev".as_ref()
+            } else {
+                profile
+            };
             let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
             let status = Command::new(cargo)
                 .args([
@@ -28,10 +35,10 @@ pub fn ensure_worker_binary() -> &'static Path {
                     "--bin",
                     "forgemax-worker",
                     "--profile",
-                    profile,
                 ])
+                .arg(profile)
                 .arg("--target-dir")
-                .arg(profile_dir.parent().expect("Cargo target directory"))
+                .arg(target)
                 .status()
                 .expect("run cargo build for the worker fixture");
             assert!(status.success(), "failed to build worker fixture");
