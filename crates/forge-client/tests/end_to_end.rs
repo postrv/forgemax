@@ -36,36 +36,44 @@ fn test_server_bin() -> &'static str {
             let server = target
                 .join(profile)
                 .join(format!("forge-test-server{}", std::env::consts::EXE_SUFFIX));
-            if !server.is_file() {
-                let profile = if profile == "debug" {
-                    "dev".as_ref()
-                } else {
-                    profile
-                };
-                let status =
-                    Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
-                        .args([
-                            "build",
-                            "--locked",
-                            "-p",
-                            "forge-test-server",
-                            "--bin",
-                            "forge-test-server",
-                            "--profile",
-                        ])
-                        .arg(profile)
-                        .arg("--target-dir")
-                        .arg(target)
-                        .status()
-                        .expect("run cargo build for forge-test-server");
-                assert!(status.success(), "failed to build forge-test-server");
+            if server.is_file() {
+                return server;
             }
-            assert!(
-                server.is_file(),
-                "missing test server: {}",
-                server.display()
-            );
-            server
+            let profile = if profile == "debug" {
+                "dev".as_ref()
+            } else {
+                profile
+            };
+            let output = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+                .args([
+                    "build",
+                    "--locked",
+                    "-p",
+                    "forge-test-server",
+                    "--bin",
+                    "forge-test-server",
+                    "--message-format=json",
+                    "--profile",
+                ])
+                .arg(profile)
+                .arg("--target-dir")
+                .arg(target)
+                .stderr(std::process::Stdio::inherit())
+                .output()
+                .expect("run cargo build for forge-test-server");
+            assert!(output.status.success(), "failed to build forge-test-server");
+            // Cargo reports the executable even if a configured build target adds a target directory.
+            String::from_utf8(output.stdout)
+                .expect("Cargo JSON output is UTF-8")
+                .lines()
+                .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+                .filter(|message| {
+                    message["reason"] == "compiler-artifact"
+                        && message["target"]["name"] == "forge-test-server"
+                })
+                .find_map(|message| message["executable"].as_str().map(PathBuf::from))
+                .filter(|path| path.is_file())
+                .expect("Cargo did not produce the forge-test-server executable")
         })
         .to_str()
         .expect("UTF-8 test server path")

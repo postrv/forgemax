@@ -19,35 +19,44 @@ pub fn ensure_worker_binary() -> &'static Path {
         let worker = target
             .join(profile)
             .join(format!("forgemax-worker{}", std::env::consts::EXE_SUFFIX));
-        if !worker.is_file() {
-            let profile = if profile == "debug" {
-                "dev".as_ref()
-            } else {
-                profile
-            };
-            let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-            let status = Command::new(cargo)
-                .args([
-                    "build",
-                    "--locked",
-                    "-p",
-                    "forge-sandbox-worker",
-                    "--bin",
-                    "forgemax-worker",
-                    "--profile",
-                ])
-                .arg(profile)
-                .arg("--target-dir")
-                .arg(target)
-                .status()
-                .expect("run cargo build for the worker fixture");
-            assert!(status.success(), "failed to build worker fixture");
+        if worker.is_file() {
+            return worker;
         }
-        assert!(
-            worker.is_file(),
-            "missing worker fixture: {}",
-            worker.display()
-        );
-        worker
+        let profile = if profile == "debug" {
+            "dev".as_ref()
+        } else {
+            profile
+        };
+        let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+        let output = Command::new(cargo)
+            .args([
+                "build",
+                "--locked",
+                "-p",
+                "forge-sandbox-worker",
+                "--bin",
+                "forgemax-worker",
+                "--message-format=json",
+                "--profile",
+            ])
+            .arg(profile)
+            .arg("--target-dir")
+            .arg(target)
+            .stderr(std::process::Stdio::inherit())
+            .output()
+            .expect("run cargo build for the worker fixture");
+        assert!(output.status.success(), "failed to build forgemax-worker");
+        // Cargo reports the executable even if a configured build target adds a target directory.
+        String::from_utf8(output.stdout)
+            .expect("Cargo JSON output is UTF-8")
+            .lines()
+            .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+            .filter(|message| {
+                message["reason"] == "compiler-artifact"
+                    && message["target"]["name"] == "forgemax-worker"
+            })
+            .find_map(|message| message["executable"].as_str().map(PathBuf::from))
+            .filter(|path| path.is_file())
+            .expect("Cargo did not produce the forgemax-worker executable")
     })
 }
