@@ -144,9 +144,41 @@ jobs:
     with:
       upload-artifacts: true
 
+  registry-installs:
+    name: Verify Cargo installs (${{ matrix.os }})
+    needs: publish-crates
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15, macos-15-intel, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - name: Install the published gateway and worker and run them together
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/registry-target"
+          version="${GITHUB_REF_NAME#v}"
+          # Use an empty working directory so the checkout cannot supply Cargo patches.
+          cd "$RUNNER_TEMP"
+          for mode in locked unlocked; do
+            flags=()
+            if [[ "$mode" == locked ]]; then flags+=(--locked); fi
+            root="$RUNNER_TEMP/install-$mode"
+            cargo install --registry crates-io --version "=$version" --root "$root" \
+              "${flags[@]}" forgemax forge-sandbox-worker
+            python "$GITHUB_WORKSPACE/tests/release_binary_smoke.py" --bin-dir "$root/bin"
+          done
+
   release:
     name: Create GitHub Release
-    needs: [build-binaries, publish-crates]
+    needs: [build-binaries, registry-installs]
     permissions:
       contents: write
     runs-on: ubuntu-latest
