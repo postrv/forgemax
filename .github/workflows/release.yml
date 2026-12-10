@@ -193,7 +193,7 @@ jobs:
       - name: Package release archives
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          mkdir -p release
+          mkdir -p dist
 
           # Unix targets → tar.gz
           for dir in forgemax-linux-x86_64 forgemax-macos-x86_64 forgemax-macos-aarch64; do
@@ -202,7 +202,7 @@ jobs:
             done
             # Artifact download does not preserve executable permissions.
             chmod 755 "artifacts/$dir/forgemax" "artifacts/$dir/forgemax-worker"
-            tar czf "release/forgemax-v${VERSION}-${dir#forgemax-}.tar.gz" \
+            tar czf "dist/forgemax-v${VERSION}-${dir#forgemax-}.tar.gz" \
               -C "artifacts/$dir" forgemax forgemax-worker forge.toml.example THIRD_PARTY_NOTICES
           done
 
@@ -211,7 +211,7 @@ jobs:
             test -s "artifacts/forgemax-windows-x86_64/$file" || { echo "::error::Missing Windows $file"; exit 1; }
           done
           (cd "artifacts/forgemax-windows-x86_64" && \
-            zip "../../release/forgemax-v${VERSION}-windows-x86_64.zip" \
+            zip "../../dist/forgemax-v${VERSION}-windows-x86_64.zip" \
               forgemax.exe forgemax-worker.exe forge.toml.example THIRD_PARTY_NOTICES)
 
       - name: Generate gateway and worker SBOMs
@@ -219,19 +219,20 @@ jobs:
           cargo install cargo-cyclonedx --version '=0.5.10' --locked
           cargo cyclonedx --format json --override-filename forgemax-sbom --target all
           git diff --exit-code -- Cargo.lock
-          mv crates/forge-cli/forgemax-sbom.json release/forgemax-sbom.json
-          mv crates/forge-sandbox-worker/forgemax-sbom.json release/forgemax-worker-sbom.json
+          mv crates/forge-cli/forgemax-sbom.json dist/forgemax-sbom.json
+          mv crates/forge-sandbox-worker/forgemax-sbom.json dist/forgemax-worker-sbom.json
+          cp release/engine/pins.json dist/forgemax-v8-source.json
 
       - name: Generate checksums
         run: |
-          cd release
-          sha256sum -- *.tar.gz *.zip forgemax-sbom.json forgemax-worker-sbom.json > SHA256SUMS.txt
+          cd dist
+          sha256sum -- *.tar.gz *.zip forgemax-sbom.json forgemax-worker-sbom.json forgemax-v8-source.json > SHA256SUMS.txt
           sha256sum --check --strict SHA256SUMS.txt
 
       - name: Create release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
-          files: release/*
+          files: dist/*
           fail_on_unmatched_files: true
           generate_release_notes: true
           draft: false
