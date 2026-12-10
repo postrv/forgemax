@@ -12,9 +12,11 @@ cargo package --manifest-path "$stage/Cargo.toml" --workspace --no-verify
 
 During prerelease qualification, pass `--assets /path/to/artifacts` to read all four generated bindings and `THIRD_PARTY_NOTICES` from the native build. Set `RUSTY_V8_ARCHIVE` to the compressed native archive for the target to test that input before publishing it. Both sources use the digests in `pins.json`.
 
-Use the generated Cargo patch configuration to build the Forge checkout against the staged packages.
+Use a disposable Forge checkout for staging. Resolve its lockfile against the local packages, then build the gateway, worker and test server before running the integration tests.
 
 ```sh
+cargo --config "$stage/patch.toml" update --workspace
+cargo --config "$stage/patch.toml" build --workspace --locked
 cargo --config "$stage/patch.toml" test --workspace --locked
 ```
 
