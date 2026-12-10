@@ -12,7 +12,10 @@
 //! V8 worker processes competing on CI runners.
 
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, OnceLock};
+mod common;
+
+use common::ensure_worker_binary;
+use std::sync::Arc;
 use std::time::Duration;
 
 use forge_sandbox::executor::ExecutionMode;
@@ -72,42 +75,6 @@ fn sandbox_config() -> SandboxConfig {
         timeout: Duration::from_secs(30),
         ..Default::default()
     }
-}
-
-fn ensure_worker_binary() -> &'static std::path::Path {
-    static WORKER_BIN: OnceLock<std::path::PathBuf> = OnceLock::new();
-    WORKER_BIN
-        .get_or_init(|| {
-            let mut path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-            path.pop(); // crates/
-            path.pop(); // workspace root
-            path.push("target");
-            path.push("debug");
-            path.push(if cfg!(windows) {
-                "forgemax-worker.exe"
-            } else {
-                "forgemax-worker"
-            });
-
-            if !path.exists() {
-                let status = std::process::Command::new(
-                    std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string()),
-                )
-                .args([
-                    "build",
-                    "-p",
-                    "forge-sandbox-worker",
-                    "--bin",
-                    "forgemax-worker",
-                ])
-                .status()
-                .expect("failed to run cargo build for forgemax-worker");
-                assert!(status.success(), "failed to build forgemax-worker");
-            }
-
-            path
-        })
-        .as_path()
 }
 
 fn make_executor(pool: Arc<WorkerPool>) -> SandboxExecutor {

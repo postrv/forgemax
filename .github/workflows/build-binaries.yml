@@ -1,6 +1,16 @@
 name: Build Binaries
 
 on:
+  workflow_dispatch:
+    inputs:
+      stage_engine:
+        description: Qualify the pinned engine packages before publishing them to crates.io
+        type: boolean
+        default: false
+      publish_engine:
+        description: Publish staged engine crates after all four native jobs pass
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       upload-artifacts:
@@ -14,7 +24,10 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  # See ci.yml — v8 147.4+ prebuilts need macOS 12.0+ deployment target.
+  # Keep room for both the test binaries and the optimized release binaries.
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
   MACOSX_DEPLOYMENT_TARGET: "13.0"
 
 jobs:
@@ -30,11 +43,11 @@ jobs:
             target: x86_64-unknown-linux-gnu
             artifact: forgemax-linux-x86_64
           - name: macos-x86_64
-            os: macos-latest
+            os: macos-15-intel
             target: x86_64-apple-darwin
             artifact: forgemax-macos-x86_64
           - name: macos-aarch64
-            os: macos-latest
+            os: macos-15
             target: aarch64-apple-darwin
             artifact: forgemax-macos-aarch64
           - name: windows-x86_64
@@ -43,19 +56,33 @@ jobs:
             artifact: forgemax-windows-x86_64
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
+          toolchain: stable
           targets: ${{ matrix.target }}
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: ${{ matrix.target }}
 
-      - uses: ./.github/actions/fetch-v8
-        with:
-          target: ${{ matrix.target }}
+      - name: Stage and test the unpublished engine packages
+        if: github.event_name == 'workflow_dispatch' && inputs.stage_engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          python release/engine/prepare.py "$RUNNER_TEMP/forgemax-engine"
+          mkdir -p .cargo
+          cp "$RUNNER_TEMP/forgemax-engine/patch.toml" .cargo/config.toml
+          cargo build --locked --workspace
+          cargo test --locked --workspace
+
+      - name: Check staged packages on Forge's minimum Rust version
+        if: github.event_name == 'workflow_dispatch' && inputs.stage_engine && runner.os == 'Linux'
+        run: |
+          rustup toolchain install 1.93.0 --profile minimal
+          cargo +1.93.0 check --locked --workspace --all-targets
 
       - name: Build release binaries
         run: cargo build --locked --release --target ${{ matrix.target }}
@@ -78,7 +105,7 @@ jobs:
           mkdir -p staging
           cp target/${{ matrix.target }}/release/forgemax staging/
           cp target/${{ matrix.target }}/release/forgemax-worker staging/
-          cp forge.toml.example staging/
+          cp forge.toml.example release/engine/THIRD_PARTY_NOTICES staging/
 
       - name: Prepare artifact (Windows)
         if: runner.os == 'Windows'
@@ -88,21 +115,64 @@ jobs:
           copy target\${{ matrix.target }}\release\forgemax.exe staging\
           copy target\${{ matrix.target }}\release\forgemax-worker.exe staging\
           copy forge.toml.example staging\
+          copy release/engine/THIRD_PARTY_NOTICES staging\
 
       - name: Smoke test native release binaries
         shell: bash
         run: |
           HOST_TARGET=$(rustc -vV | sed -n 's/^host: //p')
-          if [ "${{ matrix.target }}" = "$HOST_TARGET" ]; then
-            python tests/release_binary_smoke.py --bin-dir staging
-          else
-            echo "Skipping native execution: target ${{ matrix.target }} differs from host $HOST_TARGET"
+          if [ "${{ matrix.target }}" != "$HOST_TARGET" ]; then
+            echo "::error::Native release smoke needs ${{ matrix.target }}, got $HOST_TARGET"
+            exit 1
           fi
+          python tests/release_binary_smoke.py --bin-dir staging
 
       - name: Upload artifact
-        if: inputs.upload-artifacts
-        uses: actions/upload-artifact@v4
+        if: github.event_name != 'workflow_dispatch' && inputs.upload-artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifact }}
           path: staging/
           retention-days: 7
+
+  upstream-engine-tests:
+    name: Test the staged Deno runtime and serializers
+    if: github.event_name == 'workflow_dispatch' && inputs.stage_engine
+    runs-on: ubuntu-latest
+    env:
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.9
+      - name: Run upstream Deno Core and serde_v8 tests
+        run: |
+          python3 release/engine/prepare.py "$RUNNER_TEMP/forgemax-engine"
+          python3 release/engine/test-upstream.py "$RUNNER_TEMP/forgemax-engine" "$RUNNER_TEMP/engine-tests"
+
+  publish-engine:
+    name: Publish qualified engine crates
+    needs: [build, upstream-engine-tests]
+    if: github.event_name == 'workflow_dispatch' && inputs.stage_engine && inputs.publish_engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - name: Stage the same pinned packages
+        run: python3 release/engine/prepare.py "$RUNNER_TEMP/forgemax-engine"
+      - name: Publish and verify each package
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: ENGINE_STAGE="$RUNNER_TEMP/forgemax-engine" bash .github/scripts/publish-crates.sh --engine

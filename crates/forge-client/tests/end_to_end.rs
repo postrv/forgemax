@@ -4,7 +4,9 @@
 //! process, connect to it via McpClient, build a manifest from live tool
 //! discovery, and exercise the full search → execute pipeline.
 
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::{Arc, OnceLock};
 
 use forge_client::{McpClient, RouterDispatcher};
 use forge_manifest::{server_entry_from_tools, ManifestBuilder, McpTool};
@@ -13,43 +15,74 @@ use forge_server::{ExecuteInput, ForgeServer, SearchInput};
 use rmcp::handler::server::wrapper::Parameters;
 
 /// Path to the test server binary (built by cargo).
-fn test_server_bin() -> String {
-    if let Ok(path) = std::env::var("CARGO_BIN_EXE_forge-test-server") {
-        return path;
-    }
-
-    // The binary is in target/debug/ when built with cargo test
-    let mut path = std::env::current_exe()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .to_path_buf();
-    path.push("forge-test-server");
-    if path.exists() {
-        return path.to_str().unwrap().to_string();
-    }
-
-    let status =
-        std::process::Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string()))
-            .args([
-                "build",
-                "-p",
-                "forge-test-server",
-                "--bin",
-                "forge-test-server",
-            ])
-            .status()
-            .expect("failed to run cargo build for forge-test-server");
-    assert!(status.success(), "failed to build forge-test-server");
-    path.to_str().unwrap().to_string()
+fn test_server_bin() -> &'static str {
+    static SERVER: OnceLock<PathBuf> = OnceLock::new();
+    SERVER
+        .get_or_init(|| {
+            if let Some(path) = std::env::var_os("CARGO_BIN_EXE_forge-test-server") {
+                return PathBuf::from(path);
+            }
+            // Cargo 1.93 puts tests in deps/, while newer Cargo uses build/<crate>/<hash>/out/.
+            let test = std::env::current_exe().expect("locate running integration test");
+            let profile = test
+                .ancestors()
+                .find(|dir| dir.ends_with("deps") || dir.ends_with("build"))
+                .and_then(Path::parent)
+                .and_then(Path::file_name)
+                .expect("locate Cargo test profile");
+            let target = Path::new(env!("CARGO_TARGET_TMPDIR"))
+                .parent()
+                .expect("Cargo target directory");
+            let server = target
+                .join(profile)
+                .join(format!("forge-test-server{}", std::env::consts::EXE_SUFFIX));
+            if server.is_file() {
+                return server;
+            }
+            let profile = if profile == "debug" {
+                "dev".as_ref()
+            } else {
+                profile
+            };
+            let output = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+                .args([
+                    "build",
+                    "--locked",
+                    "-p",
+                    "forge-test-server",
+                    "--bin",
+                    "forge-test-server",
+                    "--message-format=json",
+                    "--profile",
+                ])
+                .arg(profile)
+                .arg("--target-dir")
+                .arg(target)
+                .stderr(std::process::Stdio::inherit())
+                .output()
+                .expect("run cargo build for forge-test-server");
+            assert!(output.status.success(), "failed to build forge-test-server");
+            // Cargo reports the executable even if a configured build target adds a target directory.
+            String::from_utf8(output.stdout)
+                .expect("Cargo JSON output is UTF-8")
+                .lines()
+                .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+                .filter(|message| {
+                    message["reason"] == "compiler-artifact"
+                        && message["target"]["name"] == "forge-test-server"
+                })
+                .find_map(|message| message["executable"].as_str().map(PathBuf::from))
+                .filter(|path| path.is_file())
+                .expect("Cargo did not produce the forge-test-server executable")
+        })
+        .to_str()
+        .expect("UTF-8 test server path")
 }
 
 /// Connect to the test server and build a ForgeServer wired to it.
 async fn setup_forge_with_test_server() -> (ForgeServer, Arc<McpClient>) {
     let bin = test_server_bin();
-    let client = McpClient::connect_stdio("test-server", &bin, &[])
+    let client = McpClient::connect_stdio("test-server", bin, &[])
         .await
         .expect("failed to connect to test server");
 
@@ -85,7 +118,7 @@ async fn setup_forge_with_test_server() -> (ForgeServer, Arc<McpClient>) {
 #[tokio::test]
 async fn mcpclient_connects_to_stdio_server() {
     let bin = test_server_bin();
-    let client = McpClient::connect_stdio("test-server", &bin, &[])
+    let client = McpClient::connect_stdio("test-server", bin, &[])
         .await
         .expect("failed to connect to test server");
 
@@ -115,7 +148,7 @@ async fn mcpclient_connects_to_stdio_server() {
 #[tokio::test]
 async fn mcpclient_calls_tool_and_gets_result() {
     let bin = test_server_bin();
-    let client = McpClient::connect_stdio("test-server", &bin, &[])
+    let client = McpClient::connect_stdio("test-server", bin, &[])
         .await
         .expect("failed to connect");
 
@@ -287,7 +320,7 @@ async fn end_to_end_execute_via_proxy_api() {
 #[tokio::test]
 async fn mcpclient_list_resources_returns_items() {
     let bin = test_server_bin();
-    let client = McpClient::connect_stdio("test-server", &bin, &[])
+    let client = McpClient::connect_stdio("test-server", bin, &[])
         .await
         .expect("failed to connect to test server");
 
@@ -326,7 +359,7 @@ async fn mcpclient_list_resources_returns_items() {
 #[tokio::test]
 async fn mcpclient_read_resource_returns_content() {
     let bin = test_server_bin();
-    let client = McpClient::connect_stdio("test-server", &bin, &[])
+    let client = McpClient::connect_stdio("test-server", bin, &[])
         .await
         .expect("failed to connect to test server");
 
@@ -348,7 +381,7 @@ async fn mcpclient_read_resource_returns_content() {
 #[tokio::test]
 async fn mcpclient_read_resource_propagates_error() {
     let bin = test_server_bin();
-    let client = McpClient::connect_stdio("test-server", &bin, &[])
+    let client = McpClient::connect_stdio("test-server", bin, &[])
         .await
         .expect("failed to connect to test server");
 

@@ -1,0 +1,26 @@
+{
+  "tag": "v158.1.0-forgemax.1",
+  "release_tag_revision": "7ee2842288b453f53dd7c1fc608994134b21f42b",
+  "v8_version": "15.9.128.52",
+  "chrome_version": "159.0.8154.58",
+  "chromium_v8_revision": "f2f87d7723b08e31fde6cca9148937ce907309cf",
+  "chromium_build_revision": "c87a6051a20b2e828eba9002f18c7eace6009428",
+  "engine_revision": "7c094d5e4ac55be0ff318469e98fdf9096a57e56",
+  "deno_revision": "093d4e3accc89ed4d0125c724f3c41173db0feaf",
+  "wrapper_revision": "567b452f5f2b3654f0c25dd6ff8b506fa9b10439",
+  "wrapper_source_sha256": "25232202714fb2b6f3994b1619d5092fb79d7e7da5d522dbc031e4f9a8688732",
+  "artifact_build_run": "https://github.com/postrv/rusty_v8/actions/runs/48459988539",
+  "qualification_revision": "7ee2842288b453f53dd7c1fc608994134b21f42b",
+  "qualification_run": "https://github.com/postrv/rusty_v8/actions/runs/48468584974",
+  "sha256": {
+    "THIRD_PARTY_NOTICES": "1e019d7c894d3daf629ce744f6f0ebdc830f8b837703881b0d63076899d4defc",
+    "librusty_v8_release_aarch64-apple-darwin.a.gz": "c68adf7825cfee6aa2ac2e7c67760948898c151c6f8d317273b34890c181dd9e",
+    "librusty_v8_release_x86_64-apple-darwin.a.gz": "12a3657c0aeb8aaff3a6502886a7f1a6c053372d76c30e4a26ebf8748288b305",
+    "librusty_v8_release_x86_64-unknown-linux-gnu.a.gz": "9cc1bb85e94400ec1fe018b8cca00b5f4f044256c7ea6308be0009429d39c09e",
+    "rusty_v8_release_x86_64-pc-windows-msvc.lib.gz": "90a4ddc25861cb1d0d5d0ef700c0355c08e1626800e4493d9d6291417daada89",
+    "src_binding_release_aarch64-apple-darwin.rs": "d2263cd63a5cf09629694b2778c208a9c523653a28fe758591ed2b390e96dc29",
+    "src_binding_release_x86_64-apple-darwin.rs": "d2263cd63a5cf09629694b2778c208a9c523653a28fe758591ed2b390e96dc29",
+    "src_binding_release_x86_64-pc-windows-msvc.rs": "d5017cea9c1c7a6745b768085247fca92418f9a2818224621b6dec86bb59ca03",
+    "src_binding_release_x86_64-unknown-linux-gnu.rs": "2f4d64963a35a224f18f04cb21501915f5483fa6326135925125795c80e35789"
+  }
+}

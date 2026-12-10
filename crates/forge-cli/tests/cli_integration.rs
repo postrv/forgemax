@@ -16,13 +16,8 @@ fn binary_path(name: &str) -> PathBuf {
         return PathBuf::from(path);
     }
 
-    // cargo test puts binaries in target/debug/
-    let mut path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    path.pop(); // crates/
-    path.pop(); // project root
-    path.push("target");
-    path.push("debug");
-    path.push(name);
+    let path = PathBuf::from(env!("CARGO_BIN_EXE_forgemax"))
+        .with_file_name(format!("{name}{}", std::env::consts::EXE_SUFFIX));
     if path.exists() {
         return path;
     }
@@ -38,11 +33,10 @@ fn binary_path(name: &str) -> PathBuf {
             ])
             .status()
             .expect("failed to run cargo build for forge-test-server");
-        if status.success() {
-            return path;
-        }
+        assert!(status.success(), "failed to build forge-test-server");
     }
 
+    assert!(path.is_file(), "missing test binary: {}", path.display());
     path
 }
 
@@ -54,7 +48,7 @@ fn test_config_with_server() -> (tempfile::TempDir, PathBuf) {
     let config = format!(
         r#"
 [servers.test]
-command = "{}"
+command = {server_bin:?}
 transport = "stdio"
 timeout_secs = 10
 
@@ -62,8 +56,7 @@ timeout_secs = 10
 timeout_secs = 5
 max_heap_mb = 64
 execution_mode = "in_process"
-"#,
-        server_bin.display()
+"#
     );
     std::fs::write(&config_path, &config).unwrap();
     (dir, config_path)
@@ -76,10 +69,6 @@ execution_mode = "in_process"
 #[test]
 fn cli_int_01_version_flag() {
     let bin = binary_path("forgemax");
-    if !bin.exists() {
-        eprintln!("skipping: forgemax binary not built");
-        return;
-    }
 
     let output = Command::new(&bin)
         .arg("--version")
@@ -97,10 +86,6 @@ fn cli_int_01_version_flag() {
 #[test]
 fn cli_int_02_help_flag() {
     let bin = binary_path("forgemax");
-    if !bin.exists() {
-        eprintln!("skipping: forgemax binary not built");
-        return;
-    }
 
     let output = Command::new(&bin)
         .arg("--help")
@@ -118,10 +103,6 @@ fn cli_int_02_help_flag() {
 #[test]
 fn cli_int_03_unknown_subcommand_errors() {
     let bin = binary_path("forgemax");
-    if !bin.exists() {
-        eprintln!("skipping: forgemax binary not built");
-        return;
-    }
 
     let output = Command::new(&bin)
         .arg("nonexistent_subcommand")
@@ -138,10 +119,6 @@ fn cli_int_03_unknown_subcommand_errors() {
 #[test]
 fn cli_int_04_doctor_json_output_valid() {
     let bin = binary_path("forgemax");
-    if !bin.exists() {
-        eprintln!("skipping: forgemax binary not built");
-        return;
-    }
 
     // Run doctor with no config file (should still produce valid JSON)
     let output = Command::new(&bin)
@@ -167,10 +144,6 @@ fn cli_int_04_doctor_json_output_valid() {
 #[test]
 fn cli_int_05_doctor_with_valid_config() {
     let bin = binary_path("forgemax");
-    if !bin.exists() {
-        eprintln!("skipping: forgemax binary not built");
-        return;
-    }
 
     let dir = tempfile::tempdir().unwrap();
     let config = dir.path().join("forge.toml");
@@ -203,10 +176,6 @@ fn cli_int_05_doctor_with_valid_config() {
 #[test]
 fn cli_int_06_init_creates_config() {
     let bin = binary_path("forgemax");
-    if !bin.exists() {
-        eprintln!("skipping: forgemax binary not built");
-        return;
-    }
 
     let dir = tempfile::tempdir().unwrap();
     let config = dir.path().join("forge.toml");
@@ -234,10 +203,6 @@ fn cli_int_06_init_creates_config() {
 #[test]
 fn cli_int_07_init_refuses_overwrite() {
     let bin = binary_path("forgemax");
-    if !bin.exists() {
-        eprintln!("skipping: forgemax binary not built");
-        return;
-    }
 
     let dir = tempfile::tempdir().unwrap();
     let config = dir.path().join("forge.toml");
@@ -266,10 +231,6 @@ fn cli_int_07_init_refuses_overwrite() {
 #[test]
 fn cli_int_08_run_nonexistent_file() {
     let bin = binary_path("forgemax");
-    if !bin.exists() {
-        eprintln!("skipping: forgemax binary not built");
-        return;
-    }
 
     let dir = tempfile::tempdir().unwrap();
     let config = dir.path().join("forge.toml");
@@ -300,11 +261,6 @@ fn cli_int_08_run_nonexistent_file() {
 #[test]
 fn cli_int_09_run_with_test_server() {
     let bin = binary_path("forgemax");
-    let test_server_bin = binary_path("forge-test-server");
-    if !bin.exists() || !test_server_bin.exists() {
-        eprintln!("skipping: binaries not built");
-        return;
-    }
 
     let (_dir, config_path) = test_config_with_server();
 
@@ -331,22 +287,13 @@ fn cli_int_09_run_with_test_server() {
         .output()
         .expect("failed to execute forgemax run");
 
-    // If the test server connected successfully, stdout should have JSON
-    if output.status.success() {
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        assert!(
-            !stdout.trim().is_empty(),
-            "successful run should produce output"
-        );
-        // Should be valid JSON
-        let parsed: Result<serde_json::Value, _> = serde_json::from_str(stdout.trim());
-        assert!(
-            parsed.is_ok(),
-            "run output should be valid JSON: {}",
-            stdout
-        );
-    }
-    // If it failed (e.g., test server not responsive), that's OK for CI
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(value["echoed"], "hello");
 }
 
 // ──────────────────────────────────────────────────────────────────────
@@ -356,11 +303,6 @@ fn cli_int_09_run_with_test_server() {
 #[test]
 fn cli_int_10_manifest_json_with_test_server() {
     let bin = binary_path("forgemax");
-    let test_server_bin = binary_path("forge-test-server");
-    if !bin.exists() || !test_server_bin.exists() {
-        eprintln!("skipping: binaries not built");
-        return;
-    }
 
     let (_dir, config_path) = test_config_with_server();
 
@@ -375,20 +317,13 @@ fn cli_int_10_manifest_json_with_test_server() {
         .output()
         .expect("failed to execute forgemax manifest");
 
-    if output.status.success() {
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let parsed: Result<serde_json::Value, _> = serde_json::from_str(stdout.trim());
-        assert!(
-            parsed.is_ok(),
-            "manifest --json should produce valid JSON: {}",
-            stdout
-        );
-        let json = parsed.unwrap();
-        // Should report at least 1 server
-        if let Some(servers) = json["servers"].as_u64() {
-            assert!(servers >= 1, "should have at least 1 server");
-        }
-    }
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(value["servers"], 1);
 }
 
 // ──────────────────────────────────────────────────────────────────────
@@ -398,10 +333,6 @@ fn cli_int_10_manifest_json_with_test_server() {
 #[test]
 fn cli_int_11_doctor_never_leaks_env_values() {
     let bin = binary_path("forgemax");
-    if !bin.exists() {
-        eprintln!("skipping: forgemax binary not built");
-        return;
-    }
 
     let dir = tempfile::tempdir().unwrap();
     let config = dir.path().join("forge.toml");
@@ -431,10 +362,6 @@ fn cli_int_11_doctor_never_leaks_env_values() {
 #[test]
 fn cli_int_12_run_rejects_banned_code() {
     let bin = binary_path("forgemax");
-    if !bin.exists() {
-        eprintln!("skipping: forgemax binary not built");
-        return;
-    }
 
     let dir = tempfile::tempdir().unwrap();
     let config = dir.path().join("forge.toml");
