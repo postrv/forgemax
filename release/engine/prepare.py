@@ -91,7 +91,21 @@ def stage_deno(name, version, digest, root, license_text):
         manifest = set_key(manifest, section, 'package', fork_name(dependency))
         manifest = set_key(manifest, section, 'version', '=' + dependency_version)
         manifest = set_key(manifest, section, 'path', '../' + fork_name(dependency))
-    file.write_text(manifest)
+    source = (f'\n[package.metadata.forgemax-upstream]\nname = "{name}"\nversion = "{version}"\n'
+              f'revision = "{DENO_REVISION}"\ncrate-sha256 = "{digest}"\n')
+    file.write_text(manifest + source)
+
+
+def wrapper_runtime_manifest(manifest):
+    # Both [dependencies.alias] and target-specific dependencies are allowed.
+    sections = []
+    for table in re.finditer(r'^\[([^\n]+)\]\n.*?(?=^\[|\Z)', manifest, re.M | re.S):
+        name = table.group(1)
+        if name == 'features' or re.fullmatch(r'(?:target\..+\.)?dependencies(?:\..+)?', name):
+            sections.append(table.group(0))
+    if not any(table.startswith('[features]') for table in sections):
+        raise ValueError('wrapper manifest lacks a feature table')
+    return '\n'.join(sections)
 
 
 def stage_engine(pins, directory, assets):
@@ -104,13 +118,7 @@ def stage_engine(pins, directory, assets):
            or p.as_posix() in ('LICENSE', 'Cargo.toml'))
     manifest = (directory / 'Cargo.toml').read_text()
     # Keep the features and runtime dependencies of the exact qualified wrapper.
-    sections = []
-    for section in ['features', 'dependencies']:
-        match = re.search(r'^\[' + section + r'\]\n.*?(?=^\[|\Z)', manifest, re.S | re.M)
-        if not match:
-            raise ValueError(f'wrapper manifest lacks {section}')
-        sections.append(match.group(0))
-    manifest = (HERE / 'v8-manifest.toml').read_text() + '\n' + '\n'.join(sections)
+    manifest = (HERE / 'v8-manifest.toml').read_text() + '\n' + wrapper_runtime_manifest(manifest)
     (directory / 'Cargo.toml').write_text(manifest)
     shutil.copyfile(HERE / 'build.rs', directory / 'build.rs')
     base = f'{ENGINE_REPO}/releases/download/{pins["tag"]}'

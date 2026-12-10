@@ -14,8 +14,10 @@ def contents(data):
     result = {}
     with tarfile.open(fileobj=io.BytesIO(data), mode='r|gz') as archive:
         for entry in archive:
-            if not entry.isfile():
+            if entry.isdir():
                 continue
+            if not entry.isfile():
+                raise ValueError(f'invalid crate entry {entry.name}')
             path = entry.name.split('/', 1)[1]
             # Cargo generates these for each packaging environment. These are libraries.
             if path in ('Cargo.lock', '.cargo_vcs_info.json'):
