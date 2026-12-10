@@ -5,7 +5,7 @@ import argparse
 import hashlib
 import io
 import json
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
 import shutil
 import tarfile
@@ -50,6 +50,8 @@ def unpack(data, directory, keep):
             if path.is_absolute() or '..' in path.parts or '\\' in member.name:
                 raise ValueError(f'invalid archive member: {member.name}')
             relative = Path(*path.parts[1:])
+            if any(PureWindowsPath(part).drive for part in path.parts):
+                raise ValueError(f'drive-qualified archive member: {member.name}')
             if member.isfile() and keep(relative):
                 output = directory / relative
                 output.parent.mkdir(parents=True, exist_ok=True)

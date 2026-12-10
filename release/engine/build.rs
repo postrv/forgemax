@@ -45,36 +45,35 @@ fn native_archive(filename: &str, out: &Path) -> io::Result<PathBuf> {
         return Ok(path);
     }
     let archive = out.join(filename);
-    if !archive.exists() {
-        let url = format!("{}/{filename}", BASE_URL.trim_end());
-        let tmp = archive.with_extension("download");
-        let status = Command::new("curl")
-            .args([
-                "--fail",
-                "--silent",
-                "--show-error",
-                "--location",
-                "--retry",
-                "3",
-                "--proto",
-                "=https",
-                "--proto-redir",
-                "=https",
-                "--output",
-            ])
-            .arg(&tmp)
-            .arg(&url)
-            .status()?;
-        if !status.success() {
-            return Err(io::Error::other(format!(
-                "curl could not download {url} ({status})"
-            )));
-        }
-        verify(&tmp, filename)?;
-        fs::rename(tmp, &archive)?;
-    } else {
-        verify(&archive, filename)?;
+    if archive.exists() && verify(&archive, filename).is_ok() {
+        return Ok(archive);
     }
+    let url = format!("{}/{filename}", BASE_URL.trim_end());
+    let tmp = archive.with_extension("download");
+    let status = Command::new("curl")
+        .args([
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--location",
+            "--retry",
+            "3",
+            "--proto",
+            "=https",
+            "--proto-redir",
+            "=https",
+            "--output",
+        ])
+        .arg(&tmp)
+        .arg(&url)
+        .status()?;
+    if !status.success() {
+        return Err(io::Error::other(format!(
+            "curl could not download {url} ({status})"
+        )));
+    }
+    verify(&tmp, filename)?;
+    fs::rename(tmp, &archive)?;
     Ok(archive)
 }
 
