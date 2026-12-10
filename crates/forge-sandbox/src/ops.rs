@@ -250,10 +250,7 @@ fn has_path_traversal(uri: &str) -> bool {
     }
     // Double-decode and check (catches %252e%252e → %2e%2e → ..)
     let double_decoded = percent_encoding::percent_decode_str(&decoded).decode_utf8_lossy();
-    if double_decoded != decoded && has_dotdot_segment(&double_decoded) {
-        return true;
-    }
-    false
+    double_decoded != decoded && has_dotdot_segment(&double_decoded)
 }
 
 /// Check if a string contains `..` as a path segment (not as part of a filename).
