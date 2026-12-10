@@ -8,7 +8,7 @@ with all corresponding source paths listed.
 
 Source revisions
 ----------------
-rusty_v8  https://github.com/postrv/rusty_v8/tree/aebaae1ff39a20dbc8f5de7a15dc9c9cc0c3f497
+rusty_v8  https://github.com/postrv/rusty_v8/tree/567b452f5f2b3654f0c25dd6ff8b506fa9b10439
 v8  https://github.com/postrv/v8/tree/7c094d5e4ac55be0ff318469e98fdf9096a57e56
 build  https://github.com/postrv/chromium_build/tree/c87a6051a20b2e828eba9002f18c7eace6009428
 buildtools  https://chromium.googlesource.com/chromium/src/buildtools/+/a9c58ac990557a29176bbaeef7577b196c38a950
