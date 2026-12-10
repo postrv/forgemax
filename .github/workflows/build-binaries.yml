@@ -92,7 +92,7 @@ jobs:
           mkdir -p staging
           cp target/${{ matrix.target }}/release/forgemax staging/
           cp target/${{ matrix.target }}/release/forgemax-worker staging/
-          cp forge.toml.example staging/
+          cp forge.toml.example release/engine/THIRD_PARTY_NOTICES staging/
 
       - name: Prepare artifact (Windows)
         if: runner.os == 'Windows'
@@ -102,6 +102,7 @@ jobs:
           copy target\${{ matrix.target }}\release\forgemax.exe staging\
           copy target\${{ matrix.target }}\release\forgemax-worker.exe staging\
           copy forge.toml.example staging\
+          copy release/engine/THIRD_PARTY_NOTICES staging\
 
       - name: Smoke test native release binaries
         shell: bash

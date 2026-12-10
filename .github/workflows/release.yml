@@ -163,22 +163,22 @@ jobs:
 
           # Unix targets → tar.gz
           for dir in forgemax-linux-x86_64 forgemax-macos-x86_64 forgemax-macos-aarch64; do
-            for file in forgemax forgemax-worker forge.toml.example; do
+            for file in forgemax forgemax-worker forge.toml.example THIRD_PARTY_NOTICES; do
               test -s "artifacts/$dir/$file" || { echo "::error::Missing $dir/$file"; exit 1; }
             done
             # Artifact download does not preserve executable permissions.
             chmod 755 "artifacts/$dir/forgemax" "artifacts/$dir/forgemax-worker"
             tar czf "release/forgemax-v${VERSION}-${dir#forgemax-}.tar.gz" \
-              -C "artifacts/$dir" forgemax forgemax-worker forge.toml.example
+              -C "artifacts/$dir" forgemax forgemax-worker forge.toml.example THIRD_PARTY_NOTICES
           done
 
           # Windows → zip
-          for file in forgemax.exe forgemax-worker.exe forge.toml.example; do
+          for file in forgemax.exe forgemax-worker.exe forge.toml.example THIRD_PARTY_NOTICES; do
             test -s "artifacts/forgemax-windows-x86_64/$file" || { echo "::error::Missing Windows $file"; exit 1; }
           done
           (cd "artifacts/forgemax-windows-x86_64" && \
             zip "../../release/forgemax-v${VERSION}-windows-x86_64.zip" \
-              forgemax.exe forgemax-worker.exe forge.toml.example)
+              forgemax.exe forgemax-worker.exe forge.toml.example THIRD_PARTY_NOTICES)
 
       - name: Generate gateway and worker SBOMs
         run: |

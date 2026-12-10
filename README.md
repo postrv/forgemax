@@ -413,7 +413,7 @@ cargo test --workspace
 
 | Crate | Version | Purpose |
 |---|---|---|
-| deno_core | 0.413 | V8 sandbox runtime |
+| forgemax-deno-core | 0.414.0 | Deno Core with Forge’s pinned V8 engine |
 | rmcp | 3.12.0 | MCP protocol (server + client) |
 | tokio | 1.x | Async runtime |
 | serde | 1.x | Serialization |

@@ -4,6 +4,8 @@ All notable changes to Forgemax will be documented in this file.
 
 ## [0.7.0]
 
+- Base the embedded V8 engine on Chromium stable’s `15.9.128.52` source. The gateway, worker and Cargo packages require the same engine revision. See the [source assessment](SECURITY.md#v8-source-assessment-for-070).
+- Require `serde_json 1.0.157` for the fixes to RUSTSEC-2026-0649, RUSTSEC-2026-0650, and RUSTSEC-2026-0659.
 - Upgrade to `rmcp 3.12.0` and support modern MCP discovery with legacy initialization over stdio and downstream Streamable HTTP.
 - Publish refreshed tool catalogs and routing names together. Preserve a failed server's last listing and validate replacement connections against their current tool list.
 - Return uncertain tool outcomes without replaying the original call. Preserve downstream tool error status when the error includes structured content.
