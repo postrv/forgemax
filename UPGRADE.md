@@ -5,6 +5,7 @@
 Upgrade `forgemax` and `forgemax-worker` from the same release archive.
 
 - Cargo installations use Forge’s pinned native V8 build for Linux x86-64 (glibc), Windows x86-64 (MSVC), and Intel or Apple Silicon macOS. Remove any `RUSTY_V8_ARCHIVE` override for an older release. The build checks the archive checksum, and both executables check the linked engine version before running JavaScript.
+- On macOS 27 with Rust 1.93, an error loading a procedural macro that mentions `mis-aligned LINKEDIT string pool` comes from the build toolchain. Run `CARGO_PROFILE_RELEASE_BUILD_OVERRIDE_STRIP=none cargo install --locked forgemax forge-sandbox-worker` to preserve the symbols macOS needs while compiling. The workspace release profile already applies this setting to source checkouts.
 - Downstream connections probe `2026-07-28` discovery and fall back to a legacy handshake. Existing stdio and `sse` configuration values still select the same transports.
 - If a tool call loses its response, check its outcome before sending it again. Reconnection restores later requests. Tool deadlines can return `TOOL_OUTCOME_UNKNOWN` with `retryable: false`.
 - Set `reconnect = true` for HTTP downstreams that should open a replacement session for subsequent calls after expiration.
