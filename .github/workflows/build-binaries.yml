@@ -132,9 +132,31 @@ jobs:
           path: staging/
           retention-days: 7
 
+  upstream-engine-tests:
+    name: Test the staged Deno runtime and serializers
+    if: github.event_name == 'workflow_dispatch' && inputs.stage_engine
+    runs-on: ubuntu-latest
+    env:
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.9
+      - name: Run upstream Deno Core and serde_v8 tests
+        run: |
+          python3 release/engine/prepare.py "$RUNNER_TEMP/forgemax-engine"
+          python3 release/engine/test-upstream.py "$RUNNER_TEMP/forgemax-engine" "$RUNNER_TEMP/engine-tests"
+
   publish-engine:
     name: Publish qualified engine crates
-    needs: build
+    needs: [build, upstream-engine-tests]
     if: github.event_name == 'workflow_dispatch' && inputs.stage_engine && inputs.publish_engine
     runs-on: ubuntu-latest
     timeout-minutes: 90
