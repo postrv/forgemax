@@ -36,7 +36,7 @@ strip = true
 
 [workspace.dependencies]
 # Core runtime
-deno_core = "0.413"
+deno_core = { package = "forgemax-deno-core", version = "=0.414.0" }
 tokio = { version = "1.53.3", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["raw_value"] }

@@ -1,0 +1,18 @@
+[package]
+name = "forgemax-v8"
+version = "158.1.0"
+description = "Forge's qualified V8 native engine and Rust bindings"
+license = "MIT"
+authors = ["the Deno authors", "ForgeMax contributors"]
+repository = "https://github.com/postrv/rusty_v8"
+edition = "2024"
+build = "build.rs"
+links = "forgemax_rusty_v8"
+
+[lib]
+name = "v8"
+path = "src/lib.rs"
+
+[build-dependencies]
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+sha2 = "0.11"

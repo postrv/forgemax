@@ -1,0 +1,21 @@
+# Packaging the Forge V8 engine
+
+`pins.json` identifies the exact Rust wrapper and native release used by Forge. The four supported targets share a source revision and have individual archive and generated-binding digests. The packaged build script verifies the compressed native archive before linking. Each registry package includes its upstream license. The engine package also carries the notices from the native build.
+
+From the repository root, stage the packages in a new directory outside the checkout. This uses Python 3 and Cargo. `cargo` builds of the published package use the system `curl` to fetch the native archive.
+
+```sh
+stage=$(mktemp -d)
+python3 release/engine/prepare.py "$stage"
+cargo package --manifest-path "$stage/Cargo.toml" --workspace --no-verify
+```
+
+During prerelease qualification, pass `--assets /path/to/artifacts` to read all four generated bindings and `THIRD_PARTY_NOTICES` from the native build. Set `RUSTY_V8_ARCHIVE` to the compressed native archive for the target to test that input before publishing it. Both sources use the digests in `pins.json`.
+
+Use the generated Cargo patch configuration to build the Forge checkout against the staged packages.
+
+```sh
+cargo --config "$stage/patch.toml" test --workspace --locked
+```
+
+The engine publication workflow invokes `ENGINE_STAGE="$stage" bash .github/scripts/publish-crates.sh --engine`. The script publishes the four packages in dependency order and compares the registry sources with the staged archives. After publication, run `cargo update --workspace` in Forge without the staging configuration to record registry source identities and checksums. Qualify the resulting lockfile and plain Cargo installations before tagging Forge.
