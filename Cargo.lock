@@ -874,6 +874,7 @@ dependencies = [
  "forge-manifest",
  "forge-sandbox",
  "rmcp",
+ "rmcp-macros",
  "schemars",
  "serde",
  "serde_json",
@@ -886,6 +887,7 @@ name = "forge-test-server"
 version = "0.7.0"
 dependencies = [
  "rmcp",
+ "rmcp-macros",
  "schemars",
  "serde",
  "serde_json",

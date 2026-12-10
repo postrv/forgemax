@@ -15,7 +15,8 @@ use rmcp::model::{
 };
 use rmcp::schemars::JsonSchema;
 use rmcp::service::RequestContext;
-use rmcp::{tool, tool_handler, tool_router, ErrorData, RoleServer, ServerHandler, ServiceExt};
+use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
+use rmcp_macros::{tool, tool_handler, tool_router};
 use serde::Deserialize;
 
 #[derive(Clone)]

@@ -25,7 +25,8 @@ use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{Implementation, ServerCapabilities, ServerConfig};
 use rmcp::schemars::JsonSchema;
-use rmcp::{tool, tool_handler, tool_router, ServerHandler};
+use rmcp::ServerHandler;
+use rmcp_macros::{tool, tool_handler, tool_router};
 use serde::Deserialize;
 
 /// Maximum serialized result size in bytes before truncation.
